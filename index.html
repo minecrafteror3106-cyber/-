@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0f17">
+  <title>STANDOFF 3D: Mobile Tactical Shooter</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <!-- Fullscreen 3D WebGL Viewport -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Portrait Phone Orientation Hint Banner (non-blocking, with 1-tap Landscape Fullscreen) -->
+  <div id="portrait-hint">
+    <span>📱 Поверните телефон горизонтально для удобной игры в 3-4 пальца!</span>
+  </div>
+
+  <div id="fatal-error" class="hidden"></div>
+
+  <!-- ==================== MAIN LOBBY HUB (STANDOFF 2 STYLE) ==================== -->
+  <section id="lobby-root">
+    <header class="lobby-header">
+      <div class="profile-box">
+        <div class="avatar-emblem">🎯</div>
+        <div class="profile-meta">
+          <div class="nick-row">
+            <input id="lobby-nick-input" type="text" maxlength="18" value="Operative_SO2" aria-label="Никнейм">
+            <span id="lobby-rank-badge" class="rank-badge">🥈 Silver</span>
+          </div>
+          <div class="xp-bar"><div id="lobby-xp-fill" class="xp-fill"></div></div>
+          <div id="lobby-quick-stats" class="quick-stats">Убийств: 0 • Хэдшотов: 0 • Побед: 0</div>
+        </div>
+      </div>
+
+      <nav class="lobby-tabs">
+        <button class="lobby-tab active" data-lobby-tab="play">ИГРАТЬ</button>
+        <button class="lobby-tab" data-lobby-tab="inventory">ИНВЕНТАРЬ</button>
+        <button class="lobby-tab" data-lobby-tab="cases">КЕЙСЫ</button>
+        <button class="lobby-tab" data-lobby-tab="settings">НАСТРОЙКИ</button>
+      </nav>
+
+      <div class="currency-bar">
+        <div class="curr-chip silver" title="Серебро (за матчи и фраги)">🪙 <span id="lobby-silver">2500 C</span></div>
+        <div class="curr-chip gold" title="Голда (за победы, хэдшоты и бомбу)">👑 <span id="lobby-gold">600 G</span></div>
+        <button id="btn-lobby-fullscreen" class="icon-btn" title="На весь экран">⛶</button>
+      </div>
+    </header>
+
+    <main class="lobby-body">
+      <!-- TAB 1: PLAY -->
+      <div class="lobby-panel" data-panel="play">
+        <div class="play-layout">
+          <div class="play-left">
+            <div class="section-label">КАРТА: <b>SANDSTONE 3D</b> • ВЫБЕРИТЕ РЕЖИМ</div>
+            <div id="play-modes-grid" class="modes-grid"></div>
+
+            <div class="match-options-grid">
+              <div class="opt-block">
+                <span class="opt-label">Команда</span>
+                <div id="play-team-opts" class="opt-row"></div>
+              </div>
+              <div class="opt-block">
+                <span class="opt-label">Формат</span>
+                <div id="play-size-opts" class="opt-row"></div>
+              </div>
+              <div class="opt-block wide">
+                <span class="opt-label">Уровень ИИ ботов</span>
+                <div id="play-diff-opts" class="opt-row"></div>
+              </div>
+            </div>
+
+            <div class="start-bar">
+              <button id="btn-start-match" class="start-match-btn">▶ В БОЙ!</button>
+            </div>
+          </div>
+
+          <div class="play-right-showcase-hint">
+            <div class="showcase-tag">3D ОБЗОР СКИНА • SANDSTONE</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: INVENTORY -->
+      <div class="lobby-panel hidden" data-panel="inventory">
+        <div class="inv-top-row">
+          <div>
+            <span class="opt-label">Активный нож:</span>
+            <div id="inv-knife-selector" class="opt-row"></div>
+          </div>
+          <div class="inv-tip">Нажмите на скин для 3D-осмотра и экипировки в бой</div>
+        </div>
+        <div id="inv-skins-grid" class="skins-grid"></div>
+      </div>
+
+      <!-- TAB 3: CASES -->
+      <div class="lobby-panel hidden" data-panel="cases">
+        <div id="cases-grid" class="cases-grid"></div>
+      </div>
+
+      <!-- TAB 4: SETTINGS -->
+      <div class="lobby-panel hidden" data-panel="settings">
+        <div id="settings-content" class="settings-grid"></div>
+      </div>
+    </main>
+
+    <!-- CASE UNBOXING ROULETTE MODAL -->
+    <div id="unbox-modal" class="modal-backdrop hidden">
+      <div class="modal-card unbox-card">
+        <div class="modal-hdr">
+          <h3>ОТКРЫТИЕ КЕЙСА</h3>
+          <button id="btn-close-unbox" class="close-btn">✕</button>
+        </div>
+        <div class="roulette-viewport">
+          <div class="roulette-marker"></div>
+          <div id="roulette-strip" class="roulette-strip"></div>
+        </div>
+        <div id="unbox-result" class="unbox-result hidden"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== IN-GAME 3D TACTICAL MOBILE HUD ==================== -->
+  <section id="hud-root" class="hidden">
+    <!-- Fullscreen Touch-Look Layer -->
+    <div id="look-zone"></div>
+
+    <!-- Flashbang Whiteout Overlay -->
+    <div id="flash-overlay"></div>
+
+    <!-- Sniper / Optical Scope Reticle Overlay -->
+    <div id="scope-overlay" class="hidden" data-type="sniper">
+      <div class="scope-circle">
+        <div class="scope-line-h"></div>
+        <div class="scope-line-v"></div>
+        <div class="scope-center-dot"></div>
+      </div>
+    </div>
+
+    <!-- Directional Damage Indicator -->
+    <div id="damage-arc"><div class="arc-chevron"></div></div>
+
+    <!-- Dynamic Tactical Crosshair & Hitmarker -->
+    <div id="crosshair">
+      <span class="ch-bar ch-top"></span>
+      <span class="ch-bar ch-bottom"></span>
+      <span class="ch-bar ch-left"></span>
+      <span class="ch-bar ch-right"></span>
+      <span class="ch-dot"></span>
+    </div>
+    <div id="hitmarker">
+      <span class="hm-1"></span>
+      <span class="hm-2"></span>
+    </div>
+
+    <!-- TOP-LEFT: Rotating 2D Radar + Claw Left Fire Button -->
+    <div class="hud-top-left">
+      <div class="radar-frame">
+        <canvas id="radar-canvas" width="132" height="132"></canvas>
+        <span class="radar-north">SANDSTONE</span>
+      </div>
+      <button id="btn-fire-left" class="touch-btn fire-btn left-claw" aria-label="Левая стрельба">🔥</button>
+    </div>
+
+    <!-- TOP-CENTER: Standoff 2 Score & Round Timer Bar (Tap for Scoreboard) -->
+    <div class="hud-top-center">
+      <button id="hud-top-score" class="score-pill" title="Таблица счёта">
+        <span id="alive-ct" class="alive-chip ct">5 ЖИВЫ</span>
+        <span id="score-ct" class="team-score ct">0</span>
+        <span id="round-timer" class="round-clock">01:45</span>
+        <span id="score-t" class="team-score t">0</span>
+        <span id="alive-t" class="alive-chip t">5 ЖИВЫ</span>
+      </button>
+      <div id="hud-armsrace-badge" class="armsrace-badge hidden">УРОВЕНЬ 1/12</div>
+    </div>
+
+    <!-- TOP-RIGHT: FPS, Fullscreen, Pause + Killfeed -->
+    <div class="hud-top-right">
+      <div class="top-utility-btns">
+        <span id="hud-fps" class="fps-chip">60 FPS</span>
+        <button id="btn-shop" class="shop-hud-btn available">🛒 <span class="shop-cash">$800</span></button>
+        <button id="btn-fullscreen" class="hud-mini-btn" title="Полный экран">⛶</button>
+        <button id="btn-pause" class="hud-mini-btn" title="Меню / Пауза">⚙️</button>
+      </div>
+      <div id="killfeed" class="killfeed"></div>
+    </div>
+
+    <!-- CENTER BANNERS: Round Announcements, Toast, C4 Progress & Spectator Fast-Forward -->
+    <div id="hud-announcement" class="hud-announcement">
+      <div class="ann-title">РАУНД 1</div>
+      <div class="ann-sub">Подготовка к бою</div>
+    </div>
+    <div id="hud-toast" class="hud-toast"></div>
+    <button id="hud-dead-banner" class="hud-dead-banner hidden" title="Нажмите для ускорения раунда 4x"></button>
+
+    <div id="c4-progress-wrap" class="c4-progress-wrap hidden">
+      <div id="c4-progress-text" class="c4-progress-text">ВВОД КОДА C4...</div>
+      <div class="c4-progress-bar"><div id="c4-progress-fill" class="c4-progress-fill"></div></div>
+    </div>
+    <button id="btn-c4-action" class="c4-action-btn hidden">💣 ЗАЛОЖИТЬ C4</button>
+
+    <!-- BOTTOM-LEFT: Virtual Movement Joystick + Vitals (HP / Armor / Kit) -->
+    <div id="joystick-zone" class="joystick-zone">
+      <div id="joystick-base" class="joystick-base">
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+    </div>
+
+    <div class="hud-vitals">
+      <div class="hp-box">
+        <span class="hp-plus">✚</span>
+        <span id="hud-hp-val" class="hp-num">100</span>
+        <div class="hp-bar"><div id="hud-hp-fill" class="hp-fill"></div></div>
+      </div>
+      <div class="armor-box">
+        <span id="hud-armor-val">🛡️ 0</span>
+        <span id="hud-kit-badge" class="kit-badge">🔧 KIT</span>
+      </div>
+    </div>
+
+    <!-- RIGHT WEAPON SLOTS BAR (1: Primary, 2: Pistol, 3: Knife, 4: Grenade, 5: C4) -->
+    <div class="weapon-slots">
+      <button id="slot-1" class="w-slot">
+        <span class="slot-idx">1</span>
+        <span class="slot-name">AKR</span>
+        <span class="slot-ammo">30/90</span>
+      </button>
+      <button id="slot-2" class="w-slot active">
+        <span class="slot-idx">2</span>
+        <span class="slot-name">USP</span>
+        <span class="slot-ammo">12/36</span>
+      </button>
+      <button id="slot-3" class="w-slot">
+        <span class="slot-idx">3</span>
+        <span class="slot-name">KARAMBIT</span>
+        <span class="slot-ammo">Crimson</span>
+      </button>
+      <button id="slot-4" class="w-slot empty">
+        <span class="slot-idx">4</span>
+        <span class="slot-name">ГРАН</span>
+        <span class="slot-ammo">0</span>
+      </button>
+      <button id="slot-5" class="w-slot c4-slot" style="display:none">
+        <span class="slot-idx">5</span>
+        <span class="slot-name">💣 C4</span>
+        <span class="slot-ammo">БОМБА</span>
+      </button>
+    </div>
+
+    <!-- BOTTOM-RIGHT: Standoff 2 Mobile Action Button Cluster -->
+    <div class="action-cluster">
+      <button id="btn-inspect" class="touch-btn util-btn pos-inspect" title="Осмотр оружия / Крутить нож (F)">👁️</button>
+      <button id="btn-drop" class="touch-btn util-btn pos-drop" title="Выбросить оружие (G)">⤵️</button>
+      <button id="btn-reload" class="touch-btn act-btn pos-reload" title="Перезарядка (R)">🔄</button>
+      <button id="btn-scope" class="touch-btn act-btn pos-scope" title="Прицел / Сильный удар ножом (ПКМ)">🎯</button>
+      <button id="btn-jump" class="touch-btn act-btn pos-jump" title="Прыжок (Пробел)">⬆️</button>
+      <button id="btn-crouch" class="touch-btn act-btn pos-crouch" title="Присесть (C / Ctrl)">⬇️</button>
+      <button id="btn-fire-right" class="touch-btn fire-btn pos-fire" title="Огонь + Поворот камеры">🔥</button>
+    </div>
+
+    <!-- BUY SHOP MODAL -->
+    <div id="shop-modal" class="modal-backdrop hidden">
+      <div class="modal-card shop-card-modal">
+        <div class="modal-hdr">
+          <h3>МАГАЗИН СНАРЯЖЕНИЯ</h3>
+          <div id="shop-money" class="shop-balance">$ 800</div>
+          <button id="btn-close-shop" class="close-btn">✕</button>
+        </div>
+        <div id="shop-tabs" class="shop-tabs"></div>
+        <div id="shop-items" class="shop-items-grid"></div>
+      </div>
+    </div>
+
+    <!-- SCOREBOARD MODAL -->
+    <div id="scoreboard-modal" class="modal-backdrop hidden">
+      <div class="modal-card sb-modal">
+        <div class="modal-hdr">
+          <h3>ТАБЛИЦА СЧЁТА — SANDSTONE</h3>
+          <button id="btn-close-scoreboard" class="close-btn">✕</button>
+        </div>
+        <div id="scoreboard-body" class="sb-columns"></div>
+      </div>
+    </div>
+
+    <!-- PAUSE / QUICK SETTINGS MODAL -->
+    <div id="pause-modal" class="modal-backdrop hidden">
+      <div class="modal-card pause-card">
+        <div class="modal-hdr">
+          <h3>ПАУЗА И УПРАВЛЕНИЕ</h3>
+        </div>
+        <div class="pause-settings">
+          <label class="set-row">
+            <span>Чувствительность: <b id="pause-sens-val">1.00</b></span>
+            <input type="range" id="pause-sens" min="0.3" max="2.5" step="0.05" value="1.0">
+          </label>
+          <label class="set-check">
+            <input type="checkbox" id="pause-autofire">
+            <span>Автострельба при наведении</span>
+          </label>
+          <label class="set-check">
+            <input type="checkbox" id="pause-leftfire" checked>
+            <span>Левая кнопка стрельбы</span>
+          </label>
+        </div>
+        <div class="pause-actions">
+          <button id="btn-resume" class="primary-btn">ПРОДОЛЖИТЬ БОЙ</button>
+          <button id="btn-switch-team" class="secondary-btn">СМЕНИТЬ КОМАНДУ (CT ↔ T)</button>
+          <button id="btn-restart-match" class="secondary-btn">ПЕРЕЗАПУСТИТЬ МАТЧ</button>
+          <button id="btn-exit-lobby" class="danger-btn">ВЫЙТИ В ГЛАВНОЕ МЕНЮ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MATCH END SUMMARY MODAL -->
+    <div id="matchend-modal" class="modal-backdrop hidden">
+      <div class="modal-card matchend-card">
+        <div id="me-badge" class="me-badge win">🏆 ПОБЕДА!</div>
+        <div id="me-score" class="me-score">СПЕЦНАЗ 7 : 4 ТЕРРОРИСТЫ</div>
+        <div id="me-summary" class="me-summary">Спецназ выиграл матч!</div>
+        <div id="me-rewards" class="me-rewards">+160 XP • +220 C • +85 G</div>
+        <div class="pause-actions">
+          <button id="btn-rematch" class="primary-btn">ИГРАТЬ ЕЩЁ РАЗ</button>
+          <button id="btn-end-lobby" class="secondary-btn">В ЛОББИ (ОТКРЫТЬ КЕЙСЫ)</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

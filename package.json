@@ -1,0 +1,10 @@
+{
+  "name": "standoff-3d-mobile",
+  "version": "1.0.0",
+  "description": "3D мобильный тактический шутер в стиле Standoff 2 с сенсорными кнопками, умными ботами, режимами Закладка бомбы / Командный бой / Гонка вооружений, скинами и кейсами",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/*.test.js"
+  }
+}
