@@ -13,7 +13,8 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   // Register offline Service Worker for installable mobile PWA
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  if (!document.documentElement.hasAttribute('data-standalone') &&
+      'serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 

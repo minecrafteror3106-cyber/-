@@ -51,7 +51,15 @@ const DEFAULT_PROFILE = {
 
 export class ProfileStore {
   constructor(customStorage = null) {
-    this.storage = customStorage || (typeof localStorage !== 'undefined' ? localStorage : null);
+    this.storage = customStorage;
+    if (!this.storage) {
+      try {
+        // Some browsers deny even reading localStorage on file:// pages.
+        this.storage = globalThis.localStorage || null;
+      } catch (_) {
+        this.storage = null;
+      }
+    }
     this.data = this.load();
   }
 
